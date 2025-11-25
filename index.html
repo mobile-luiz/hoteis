@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Painel Hoteleiro • Sistema</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+</head>
+<body>
+    <div id="app">
+
+        <div v-if="!isLoggedIn" class="login-page">
+            <div class="login-container">
+                <h2 class="login-title">Acesso ao HotelFlow</h2>
+                <p class="login-subtitle">Entre com seu e-mail e senha.</p>
+                
+                <div v-if="authError" class="error-message">{{ authError }}</div>
+
+                <form @submit.prevent="handleLogin" class="login-form">
+                    <div class="input-group">
+                        <label for="email">E-mail</label>
+                        <input type="text" id="email" v-model="loginEmail" required :disabled="isLoggingIn">
+                    </div>
+                    <div class="input-group">
+                        <label for="password">Senha</label>
+                        <input type="password" id="password" v-model="loginPassword" required :disabled="isLoggingIn">
+                    </div>
+                    <button type="submit" class="btn-login" :disabled="isLoggingIn">
+                        {{ isLoggingIn ? 'Acessando...' : 'Entrar' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div v-else :class="['layout', { 'sidebar-open': isMobileSidebarOpen }]" @click.self="closeMobileSidebar">
+            
+            <button class="mobile-menu-btn" @click.stop="isMobileSidebarOpen = !isMobileSidebarOpen">
+                <i class="fas fa-bars"></i>
+            </button>
+            
+            <aside class="sidebar">
+                <div class="sidebar-header">
+                    <i class="fas fa-hotel fa-2x logo-img" style="color: #007bff;"></i>
+                    <span class="logo-text">HotelFlow</span>
+                </div>
+
+                <ul class="menu">
+                    <li :class="{ 'active': currentSection === 'Dashboard' }">
+                        <a href="#" @click.prevent="currentSection = 'Dashboard'; dataView = true; closeMobileSidebar()">
+                            <i class="fas fa-home fa-fw"></i> Dashboard
+                        </a>
+                    </li>
+                    <li :class="{ 'active': currentSection === 'Hospedes' }">
+                        <a href="#" @click.prevent="currentSection = 'Hospedes'; currentData = 'Hospedes'; dataView = true; closeMobileSidebar()">
+                            <i class="fas fa-users fa-fw"></i> Hóspedes
+                        </a>
+                    </li>
+                    <li :class="{ 'active': currentSection === 'Camareiras' }">
+                        <a href="#" @click.prevent="currentSection = 'Camareiras'; currentData = 'Camareiras'; dataView = true; closeMobileSidebar()">
+                            <i class="fas fa-broom fa-fw"></i> Camareiras
+                        </a>
+                    </li>
+                </ul>
+                
+                <div class="sidebar-footer">
+                    <small>Usuário: {{ user.email }}</small><br>
+                    <a href="#" @click.prevent="logout" class="button-danger" style="display: block; margin-top: 10px; text-align: center;">Sair</a>
+                </div>
+            </aside>
+            
+            <main class="main">
+                <header class="topbar">
+                    <div class="hotel-hero"> 
+                        <span class="hotel-name">Painel de Controle</span>
+                        <div class="hotel-slogan">
+                            Gerenciamento Simplificado
+                        </div>
+                    </div>
+                    <div class="quick-actions">
+                        <div class="user-info">
+                            <span class="user-email">{{ user.email }}</span>
+                            <i class="fas fa-user-circle fa-2x" style="color: #007bff;"></i>
+                        </div>
+                    </div>
+                </header>
+
+                <section class="page-grid">
+                    
+                    <div class="main-content">
+                        <div v-if="feedbackMessage" :class="['feedback-message', feedbackType]">
+                            {{ feedbackMessage }}
+                        </div>
+                        
+                        <h1 class="page-title">{{ currentSection }}</h1>
+
+                        <section v-if="currentSection === 'Dashboard'" class="dashboard-section">
+                            
+                            <div class="status-cards">
+                                <div class="card status-card info">
+                                    <i class="fas fa-bed card-icon" style="color: var(--color-info);"></i>
+                                    <div class="card-details">
+                                        <div class="card-title">Hóspedes Atuais</div>
+                                        <div class="card-value">{{ numHospedes }}</div>
+                                    </div>
+                                </div>
+                                <div class="card status-card success">
+                                    <i class="fas fa-chart-line card-icon" style="color: var(--color-success);"></i>
+                                    <div class="card-details">
+                                        <div class="card-title">Ocupação</div>
+                                        <div class="card-value">{{ ocupacaoPercentual.toFixed(0) }}%</div>
+                                    </div>
+                                </div>
+                                <div class="card status-card warning">
+                                    <i class="fas fa-broom card-icon" style="color: var(--color-warning);"></i>
+                                    <div class="card-details">
+                                        <div class="card-title">Camareiras Ativas</div>
+                                        <div class="card-value">{{ camareiras.filter(c => c.status === 'Ativa').length }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="latest-activities">
+                                <div class="card">
+                                    <h4>Últimos Check-ins</h4>
+                                    <ul class="activity-list">
+                                        <li v-for="hospede in latestHospedes" :key="hospede.id">
+                                            Quarto {{ hospede.quarto }} - {{ hospede.nome }} ({{ formatDate(hospede.checkin) }})
+                                        </li>
+                                        <li v-if="!latestHospedes.length" class="empty-message">Nenhum check-in recente.</li>
+                                    </ul>
+                                </div>
+                                <div class="card">
+                                    <h4>Disponibilidade de Turnos</h4>
+                                    <ul class="activity-list">
+                                        <li>Manhã: <span class="badge turno">{{ camareirasPorTurno['Manhã'] }}</span></li>
+                                        <li>Tarde: <span class="badge turno">{{ camareirasPorTurno['Tarde'] }}</span></li>
+                                        <li>Noite: <span class="badge turno">{{ camareirasPorTurno['Noite'] }}</span></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </section>
+                        
+                        <section v-if="currentSection !== 'Dashboard'">
+                            
+                            <div class="form-actions" style="margin-bottom: 20px;">
+                                <button :class="['button-primary', { 'button-secondary': dataView }]" 
+                                    @click="dataView = true; resetForm(currentData)">
+                                    <i class="fas fa-table fa-fw"></i> Visualizar Tabela
+                                </button>
+                                <button :class="['button-primary', { 'button-secondary': !dataView }]" 
+                                    @click="dataView = false; resetForm(currentData)">
+                                    <i class="fas fa-plus fa-fw"></i> Cadastrar Novo
+                                </button>
+                            </div>
+
+                            <div v-if="dataView" class="card table-container">
+                                
+                                <div v-if="currentData === 'Hospedes'">
+                                    <h4>Lista de Hóspedes</h4>
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nome</th>
+                                                <th>CPF</th>
+                                                <th>Quarto</th>
+                                                <th>Check-in</th>
+                                                <th>Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="hospede in hospedes" :key="hospede.id">
+                                                <td>{{ hospede.nome }}</td>
+                                                <td>{{ hospede.cpf }}</td>
+                                                <td>{{ hospede.quarto }}</td>
+                                                <td>{{ formatDate(hospede.checkin) }}</td>
+                                                <td>
+                                                    <button class="action-btn edit-btn" @click="editItem('Hospedes', hospede)">
+                                                        <i class="fas fa-edit"></i> Editar
+                                                    </button>
+                                                    <button class="action-btn delete-btn" @click="deleteItem('Hospede', hospede)">
+                                                        <i class="fas fa-trash"></i> Excluir
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                            <tr v-if="!hospedes.length"><td colspan="5" class="empty-message">Nenhum hóspede cadastrado.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div v-else-if="currentData === 'Camareiras'">
+                                    <h4>Lista de Camareiras</h4>
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Nome</th>
+                                                <th>Turno</th>
+                                                <th>Últ. Quarto Atendido</th>
+                                                <th>Status</th>
+                                                <th>Ações</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr v-for="camareira in camareiras" :key="camareira.id">
+                                                <td>{{ camareira.nome }}</td>
+                                                <td><span :class="['badge', { 'turno': camareira.turno }]">{{ camareira.turno }}</span></td>
+                                                <td>{{ camareira.quartoAtendido }}</td>
+                                                <td><span :class="['badge', camareira.status === 'Ativa' ? 'success' : 'danger']">{{ camareira.status }}</span></td>
+                                                <td>
+                                                    <button class="action-btn edit-btn" @click="editItem('Camareiras', camareira)">
+                                                        <i class="fas fa-edit"></i> Editar
+                                                    </button>
+                                                    <button class="action-btn delete-btn" @click="deleteItem('Camareira', camareira)">
+                                                        <i class="fas fa-trash"></i> Excluir
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                            <tr v-if="!camareiras.length"><td colspan="5" class="empty-message">Nenhuma camareira cadastrada.</td></tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            
+                            <div v-else class="card form-container">
+
+                                <form v-if="currentData === 'Hospedes'" @submit.prevent="submitForm('Hospedes')">
+                                    <h3>{{ newHospede.id ? 'Editar Hóspede' : 'Novo Hóspede' }}</h3>
+                                    <div class="input-grid">
+                                        <div class="input-group">
+                                            <label for="h_nome">Nome Completo</label>
+                                            <input type="text" id="h_nome" v-model.trim="newHospede.nome" required>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="h_cpf">CPF</label>
+                                            <input type="text" id="h_cpf" v-model.trim="newHospede.cpf" required>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="h_quarto">Quarto</label>
+                                            <input type="number" id="h_quarto" v-model.number="newHospede.quarto" min="1" max="20" required>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="h_checkin">Data Check-in</label>
+                                            <input type="date" id="h_checkin" v-model="newHospede.checkin" required>
+                                        </div>
+                                    </div>
+                                    <div class="form-actions">
+                                        <button type="submit" class="button-primary">
+                                            <i class="fas fa-save"></i> {{ newHospede.id ? 'Atualizar' : 'Cadastrar' }}
+                                        </button>
+                                        <button type="button" class="btn-danger" @click="resetForm('Hospedes')">
+                                            <i class="fas fa-eraser"></i> Limpar
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <form v-else-if="currentData === 'Camareiras'" @submit.prevent="submitForm('Camareiras')">
+                                    <h3>{{ newCamareira.id ? 'Editar Camareira' : 'Nova Camareira' }}</h3>
+                                    <div class="input-grid">
+                                        <div class="input-group">
+                                            <label for="c_nome">Nome</label>
+                                            <input type="text" id="c_nome" v-model.trim="newCamareira.nome" required>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="c_turno">Turno</label>
+                                            <select id="c_turno" v-model="newCamareira.turno" required>
+                                                <option value="Manhã">Manhã</option>
+                                                <option value="Tarde">Tarde</option>
+                                                <option value="Noite">Noite</option>
+                                            </select>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="c_quarto">Quarto Atendido</label>
+                                            <input type="number" id="c_quarto" v-model.number="newCamareira.quartoAtendido" min="1" required>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="c_status">Status</label>
+                                            <select id="c_status" v-model="newCamareira.status" required>
+                                                <option value="Ativa">Ativa</option>
+                                                <option value="Folga">Folga</option>
+                                                <option value="Afastada">Afastada</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="form-actions">
+                                        <button type="submit" class="button-primary">
+                                            <i class="fas fa-save"></i> {{ newCamareira.id ? 'Atualizar' : 'Cadastrar' }}
+                                        </button>
+                                        <button type="button" class="btn-danger" @click="resetForm('Camareiras')">
+                                            <i class="fas fa-eraser"></i> Limpar
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+
+                        </section>
+                    </div>
+
+                </section>
+            </main>
+
+            <div v-if="showDeleteModal" class="modal-overlay" @click.self="closeModal">
+                <div class="modal-card">
+                    <h3>Confirmar Exclusão</h3>
+                    <p>Deseja excluir <strong v-if="itemToDelete">"{{ itemToDelete.nome }}"</strong> da lista de {{ itemTypeToDelete }}s?</p>
+                    <div class="modal-actions">
+                        <button type="button" class="button-secondary" @click="closeModal">Cancelar</button>
+                        <button type="button" class="button-danger" @click="confirmDeletion">Sim, excluir</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
