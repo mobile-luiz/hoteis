@@ -41,12 +41,12 @@
             </div>
         </div>
 
-        <div v-else :class="['layout', { 'sidebar-open': isMobileSidebarOpen }]" @click.self="closeMobileSidebar">
+        <div v-else class="layout" :class="{ 'sidebar-open': isSidebarOpen }">
             
-            <button class="mobile-menu-btn" @click.stop="isMobileSidebarOpen = !isMobileSidebarOpen">
+            <button class="mobile-menu-btn" @click="toggleSidebar">
                 <i class="fas fa-bars"></i>
             </button>
-            
+
             <aside class="sidebar">
                 <div class="sidebar-header">
                     <i class="fas fa-hotel fa-2x logo-img" style="color: #007bff;"></i>
@@ -55,17 +55,17 @@
 
                 <ul class="menu">
                     <li :class="{ 'active': currentSection === 'Dashboard' }">
-                        <a href="#" @click.prevent="currentSection = 'Dashboard'; dataView = true; closeMobileSidebar()">
+                        <a href="#" @click.prevent="currentSection = 'Dashboard'; dataView = true; closeSidebar()">
                             <i class="fas fa-home fa-fw"></i> Dashboard
                         </a>
                     </li>
                     <li :class="{ 'active': currentSection === 'Hospedes' }">
-                        <a href="#" @click.prevent="currentSection = 'Hospedes'; currentData = 'Hospedes'; dataView = true; closeMobileSidebar()">
+                        <a href="#" @click.prevent="currentSection = 'Hospedes'; currentData = 'Hospedes'; dataView = true; closeSidebar()">
                             <i class="fas fa-users fa-fw"></i> Hóspedes
                         </a>
                     </li>
                     <li :class="{ 'active': currentSection === 'Camareiras' }">
-                        <a href="#" @click.prevent="currentSection = 'Camareiras'; currentData = 'Camareiras'; dataView = true; closeMobileSidebar()">
+                        <a href="#" @click.prevent="currentSection = 'Camareiras'; currentData = 'Camareiras'; dataView = true; closeSidebar()">
                             <i class="fas fa-broom fa-fw"></i> Camareiras
                         </a>
                     </li>
@@ -79,7 +79,7 @@
             
             <main class="main">
                 <header class="topbar">
-                    <div class="hotel-hero"> 
+                    <div class="hotel-hero">
                         <span class="hotel-name">Painel de Controle</span>
                         <div class="hotel-slogan">
                             Gerenciamento Simplificado
@@ -302,6 +302,8 @@
 
                         </section>
                     </div>
+
+        
 
                 </section>
             </main>

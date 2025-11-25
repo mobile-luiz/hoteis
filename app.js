@@ -1,4 +1,3 @@
-// app.js
 // As variáveis globais __app_id e __firebase_config são automaticamente fornecidas pelo Canvas.
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
 const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
@@ -34,7 +33,7 @@ const App = {
             currentSection: 'Dashboard', // 'Dashboard', 'Hospedes', 'Camareiras'
             currentData: 'Hospedes', // Qual lista ou formulário exibir
             dataView: true, // true = Tabela (Mostrar), false = Formulário (Cadastrar)
-            isMobileSidebarOpen: false, // NOVO: Controle da sidebar em telas pequenas
+            isSidebarOpen: false, // ✅ NOVO: Estado da barra lateral para mobile
 
             // --- Dados do Hotel (Sincronizados com Firebase) ---
             hospedes: [],
@@ -86,6 +85,17 @@ const App = {
     },
 
     methods: {
+        // --- NOVO: FUNÇÕES DE SIDEBAR ---
+        toggleSidebar() {
+            this.isSidebarOpen = !this.isSidebarOpen;
+        },
+        closeSidebar() {
+            // Apenas fecha se estiver aberto
+            if (this.isSidebarOpen) {
+                this.isSidebarOpen = false;
+            }
+        },
+
         // --- AUTENTICAÇÃO ---
 
         async handleLogin() {
@@ -132,14 +142,6 @@ const App = {
                     return 'O formato do e-mail é inválido.';
                 default:
                     return 'Erro de autenticação desconhecido: ' + errorCode;
-            }
-        },
-        
-        // --- RESPONSIVIDADE MOBILE ---
-        closeMobileSidebar() {
-            // Fecha a sidebar se a tela for menor ou igual a 992px (definição do CSS)
-            if (window.innerWidth <= 992) {
-                this.isMobileSidebarOpen = false;
             }
         },
 
